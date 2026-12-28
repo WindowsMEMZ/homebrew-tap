@@ -47,7 +47,7 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a") as out:
               print(f"CODEX_VERSION={version}", file=out)
           PY
-      - name: Check executable and fully qualified upgrade
+      - name: Verify arm64 executable, version and help
         run: |
           set -euo pipefail
           exe="$(brew --prefix)/bin/codex"
@@ -59,7 +59,12 @@ jobs:
           codesign --verify --verbose "$exe"
           codex --version | grep -Fx "codex-cli $CODEX_VERSION"
           codex --help > /dev/null
+      - name: Verify fully qualified upgrade keeps the installed binary
+        run: |
+          set -euo pipefail
+          exe="$(brew --prefix)/bin/codex"
           brew upgrade --cask WindowsMEMZ/tap/codex
-          brew list --cask --versions WindowsMEMZ/tap/codex
+          # list --versions looks up a local Caskroom directory by token.
+          brew list --cask --versions codex
           test "$exe" -ef "$(brew --caskroom)/codex/$CODEX_VERSION/codex-aarch64-apple-darwin"
           codex --version | grep -Fx "codex-cli $CODEX_VERSION"
