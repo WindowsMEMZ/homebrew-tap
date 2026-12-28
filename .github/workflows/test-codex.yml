@@ -19,7 +19,7 @@ jobs:
       HOMEBREW_NO_ANALYTICS: "1"
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
-      - name: Install from the public Tap on a clean runner
+      - name: Install the first public version on a clean runner
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
@@ -28,8 +28,24 @@ jobs:
             echo "Runner has an existing codex installation"
             exit 1
           fi
+          brew tap WindowsMEMZ/tap
+          tap="$(brew --repo WindowsMEMZ/tap)"
+          test "$(git -C "$tap" rev-parse HEAD)" = "$GITHUB_SHA"
+          baseline=6dad120abcf4e092e1a60c228095ce7943400e48
+          git -C "$tap" fetch --no-tags origin "$baseline"
+          git -C "$tap" switch --detach "$baseline"
           brew install --cask WindowsMEMZ/tap/codex
-          test "$(git -C "$(brew --repo WindowsMEMZ/tap)" rev-parse HEAD)" = "$GITHUB_SHA"
+          exe="$(brew --prefix)/bin/codex"
+          test "$exe" -ef "$(brew --caskroom)/codex/0.180.0/codex-aarch64-apple-darwin"
+          echo "d4af56939c2dba5da81065352e0e33fcfb6c74fa4f543534a0cba5391f379c24  $exe" | shasum -a 256 -c -
+          codex --version | grep -Fx "codex-cli 0.180.0"
+      - name: Upgrade to the public Tap revision under test
+        run: |
+          set -euo pipefail
+          tap="$(brew --repo WindowsMEMZ/tap)"
+          git -C "$tap" switch main
+          test "$(git -C "$tap" rev-parse HEAD)" = "$GITHUB_SHA"
+          brew upgrade --cask WindowsMEMZ/tap/codex
           brew info --cask --json=v2 WindowsMEMZ/tap/codex > "$RUNNER_TEMP/cask.json"
           python3 - "$RUNNER_TEMP/cask.json" <<'PY'
           import json, os, sys
@@ -38,7 +54,7 @@ jobs:
           (cask,) = json.loads(Path(sys.argv[1]).read_text())["casks"]
           assert cask["full_token"].lower() == "windowsmemz/tap/codex"
           version = cask["version"]
-          assert cask["installed"] == version
+          assert version != "0.180.0" and cask["installed"] == version
           assert cask["url"] == (
               f"https://github.com/WindowsMEMZ/codex/releases/download/rust-v{version}/"
               "codex-aarch64-apple-darwin.zip"
@@ -46,6 +62,7 @@ jobs:
           print(cask["full_token"], version, cask["url"], cask["sha256"])
           with open(os.environ["GITHUB_ENV"], "a") as out:
               print(f"CODEX_VERSION={version}", file=out)
+              print(f"CLI_VERSION={version.partition('-wmemz.')[0]}", file=out)
           PY
       - name: Verify arm64 executable, version and help
         run: |
@@ -57,8 +74,11 @@ jobs:
           ls -l "$exe"
           test "$(lipo -archs "$exe")" = arm64
           codesign --verify --verbose "$exe"
-          codex --version | grep -Fx "codex-cli $CODEX_VERSION"
+          codex --version | grep -Fx "codex-cli $CLI_VERSION"
           codex --help > /dev/null
+          if [[ "$CODEX_VERSION" == 0.180.0-wmemz.1 ]]; then
+            echo "c3f42949e57f3f0f403bcb0ba9d5080da5494e536eb4c145aba50cc32ae04722  $exe" | shasum -a 256 -c -
+          fi
       - name: Verify fully qualified upgrade keeps the installed binary
         run: |
           set -euo pipefail
@@ -67,4 +87,15 @@ jobs:
           # list --versions looks up a local Caskroom directory by token.
           brew list --cask --versions codex
           test "$exe" -ef "$(brew --caskroom)/codex/$CODEX_VERSION/codex-aarch64-apple-darwin"
-          codex --version | grep -Fx "codex-cli $CODEX_VERSION"
+          codex --version | grep -Fx "codex-cli $CLI_VERSION"
+
+      - name: Exercise the installed CLI in a PTY with a local provider
+        if: env.CODEX_VERSION == '0.180.0-wmemz.1'
+        run: |
+          set -euo pipefail
+          probe="$RUNNER_TEMP/test-patched-cli.py"
+          curl -fsSL --retry 3 -o "$probe" https://raw.githubusercontent.com/WindowsMEMZ/codex/c152ec2d8b9dd22eb4dd962765f49c5de85575a0/scripts/test-patched-cli.py
+          echo "cd1a10bbca9873252c104f10528e2f7993aa73354a108e59842e79293243e6f6  $probe" | shasum -a 256 -c -
+          for display in custom iterm apple custom-ansi ansi; do
+            python3 "$probe" "$(command -v codex)" --preview "$display"
+          done
