@@ -11,8 +11,8 @@ cask "codex" do
     skip "Updated after verified WindowsMEMZ releases"
   end
 
-  depends_on :macos
   depends_on arch: :arm64
+  depends_on :macos
 
   binary "codex-aarch64-apple-darwin", target: "codex"
 end
