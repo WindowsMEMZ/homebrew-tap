@@ -43,11 +43,19 @@ brew list --cask --versions codex
 codex --version
 ```
 
-请始终用完整包名升级。CLI 内置更新提示可能来自官方版本，建议跳过该提示。若希望只通过 Homebrew 检查更新，可在 `~/.codex/config.toml` 的顶层设置 `check_for_update_on_startup = false`。此 Tap 不修改用户配置，也不执行上游安装器。
+从旧版升级到 [0.180.0-wmemz.2](https://github.com/WindowsMEMZ/codex/releases/tag/rust-v0.180.0-wmemz.2) 时，请先用上面的完整 Homebrew 命令。旧版的内置更新器仍指向官方渠道。升级后，`codex --version` 会显示包含修订号的 `codex-cli 0.180.0-wmemz.2`。
+
+## 定制更新通道
+
+从 `0.180.0-wmemz.2` 起，启动检查会读取此仓库 main 分支的 [Casks/codex.rb](Casks/codex.rb)。检测仅读取并核对文本。只有 Tap 版本更新后才提示升级，发布说明链接指向 [WindowsMEMZ/codex](https://github.com/WindowsMEMZ/codex/releases)。
+
+在标准 Apple Silicon Homebrew 路径 `/opt/homebrew` 安装的用户，可在提示中确认或自行运行 `codex update`。程序会检查来源、安装收据、版本和 ZIP 校验和。若本地 Tap 过旧，可能先执行 `brew update`，再执行 `brew upgrade --cask WindowsMEMZ/tap/codex`。不会连带升级独立 daemon。手动安装版仅显示定制发布和迁移指引。
+
+启动检查在后台进行，缓存 20 小时，提示可能在下次启动时显示。旧的官方版本缓存不参与判断。如之前关闭过启动检查，需要开启时可将 `~/.codex/config.toml` 顶层的 `check_for_update_on_startup` 设置为 `true`。设为 `false` 仍可手动执行 `codex update`。
 
 ## 在滚动历史中显示原图预览
 
-从 [0.180.0-wmemz.1](https://github.com/WindowsMEMZ/codex/releases/tag/rust-v0.180.0-wmemz.1) 起，直连 iTerm2 会自动使用 [OSC 1337](https://iterm2.com/documentation-images.html) 显示 PNG 缩略图。此修订版的 `codex --version` 仍显示 `codex-cli 0.180.0`，请用 `brew list --cask --versions codex` 确认已安装的修订版号。
+从 [0.180.0-wmemz.1](https://github.com/WindowsMEMZ/codex/releases/tag/rust-v0.180.0-wmemz.1) 起，直连 iTerm2 会自动使用 [OSC 1337](https://iterm2.com/documentation-images.html) 显示 PNG 缩略图。
 
 如果你的定制终端支持该协议，但仍报告 `TERM_PROGRAM=Apple_Terminal`，用以下命令启动。无需更改终端标识。
 
@@ -59,8 +67,8 @@ CODEX_ITERM2_IMAGES=1 codex --no-alt-screen
 
 ## 维护
 
-仅在定制版 Release 已公开、标签指向验证过的提交、资产已下载复验后更新 [Casks/codex.rb](Casks/codex.rb)。将 `version` 设置为去掉 `rust-v` 的标签版本号，保留可能的 `-wmemz.N` 修订后缀，将 `sha256` 设置为下载的 **ZIP 文件**的 SHA256。URL 根据版本固定到 `WindowsMEMZ/codex` 的同名标签。若资产路径或格式有变动，先同步修订 URL、可执行文件路径和测试。
+仅在定制版 Release 已公开、标签指向验证过的提交、资产已下载复验后更新 [Casks/codex.rb](Casks/codex.rb)。将 `version` 设置为去掉 `rust-v` 的标签版本号，保留可能的 `-wmemz.N` 修订后缀，将 `sha256` 设置为下载的 **ZIP 文件**的 SHA256。URL 根据版本固定到 `WindowsMEMZ/codex` 的同名标签。检测器严格匹配 `codex-rs/tui/src/fork_cask.template`，常规更新仅替换版本和 ZIP 校验和。改动格式需先安排兼容迁移。
 
-提交到此 Tap 后查看 [Apple Silicon 安装测试](https://github.com/WindowsMEMZ/homebrew-tap/actions/workflows/test-codex.yml)。测试只读取已发布的定制版，先安装首版，再用完整包名升级并确认安装来源、文件和命令。测试流程不会创建 Release，也不会主动跟踪 OpenAI 上游版本。
+提交到此 Tap 后查看 [Apple Silicon 安装测试](https://github.com/WindowsMEMZ/homebrew-tap/actions/workflows/test-codex.yml)。测试只读取已发布的定制版，先安装上一版，再用完整包名升级。每次更新都要同步固定上一版 Tap 提交、期望版本、旧版及新版二进制 SHA-256、测试脚本提交及校验和。图片和更新 PTY 测试必须实际执行。测试流程不会创建 Release，也不会主动跟踪 OpenAI 上游版本。
 
 参考 [Homebrew Tap 文档](https://docs.brew.sh/Taps)、[Cask Cookbook](https://docs.brew.sh/Cask-Cookbook) 和 [官方 Codex Cask](https://formulae.brew.sh/cask/codex)。
