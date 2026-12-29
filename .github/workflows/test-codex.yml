@@ -31,21 +31,31 @@ jobs:
           brew tap WindowsMEMZ/tap
           tap="$(brew --repo WindowsMEMZ/tap)"
           test "$(git -C "$tap" rev-parse HEAD)" = "$GITHUB_SHA"
-          baseline=25af587a10f5bac0339f11268e1f0bda9ac8a459
+          baseline=2fcf1216392d2b4e60b94f3b937748a2fc2e4c92
           git -C "$tap" fetch --no-tags origin "$baseline"
           git -C "$tap" switch --detach "$baseline"
           brew install --cask WindowsMEMZ/tap/codex
           exe="$(brew --prefix)/bin/codex"
-          test "$exe" -ef "$(brew --caskroom)/codex/0.180.0-wmemz.1/codex-aarch64-apple-darwin"
-          echo "c3f42949e57f3f0f403bcb0ba9d5080da5494e536eb4c145aba50cc32ae04722  $exe" | shasum -a 256 -c -
-          codex --version | grep -Fx "codex-cli 0.180.0"
+          test "$exe" -ef "$(brew --caskroom)/codex/0.180.0-wmemz.2/codex-aarch64-apple-darwin"
+          echo "362a84f5a29299e7dd2902adb9dcdf2652489a248e39fcfa5d7a13eb47f9dd56  $exe" | shasum -a 256 -c -
+          codex --version | grep -Fx "codex-cli 0.180.0-wmemz.2"
       - name: Upgrade to the public Tap revision under test
         run: |
           set -euo pipefail
           tap="$(brew --repo WindowsMEMZ/tap)"
           git -C "$tap" switch main
           test "$(git -C "$tap" rev-parse HEAD)" = "$GITHUB_SHA"
-          brew upgrade --cask WindowsMEMZ/tap/codex
+          for attempt in {1..30}; do
+            if curl -fsSL -o "$RUNNER_TEMP/current.rb" https://raw.githubusercontent.com/WindowsMEMZ/homebrew-tap/main/Casks/codex.rb &&
+               cmp -s "$RUNNER_TEMP/current.rb" "$tap/Casks/codex.rb"; then
+              break
+            fi
+            sleep 10
+          done
+          cmp "$RUNNER_TEMP/current.rb" "$tap/Casks/codex.rb"
+          codex update | tee "$RUNNER_TEMP/upgrade.log"
+          grep -F 'brew upgrade --cask WindowsMEMZ/tap/codex' "$RUNNER_TEMP/upgrade.log"
+          grep -F 'Installed WindowsMEMZ Codex 0.180.0-wmemz.3.' "$RUNNER_TEMP/upgrade.log"
           brew info --cask --json=v2 WindowsMEMZ/tap/codex > "$RUNNER_TEMP/cask.json"
           python3 - "$RUNNER_TEMP/cask.json" <<'PY'
           import json, os, sys
@@ -54,11 +64,12 @@ jobs:
           (cask,) = json.loads(Path(sys.argv[1]).read_text())["casks"]
           assert cask["full_token"].lower() == "windowsmemz/tap/codex"
           version = cask["version"]
-          assert version == "0.180.0-wmemz.2" and cask["installed"] == version
+          assert version == "0.180.0-wmemz.3" and cask["installed"] == version
           assert cask["url"] == (
               f"https://github.com/WindowsMEMZ/codex/releases/download/rust-v{version}/"
               "codex-aarch64-apple-darwin.zip"
           )
+          assert cask["sha256"] == "781f903819f271baffe45b2dabc05b3e4136fb503f3139ddafbcedbb8e41bfe9"
           print(cask["full_token"], version, cask["url"], cask["sha256"])
           with open(os.environ["GITHUB_ENV"], "a") as out:
               print(f"CODEX_VERSION={version}", file=out)
@@ -73,10 +84,21 @@ jobs:
           test "$exe" -ef "$(brew --caskroom)/codex/$CODEX_VERSION/codex-aarch64-apple-darwin"
           ls -l "$exe"
           test "$(lipo -archs "$exe")" = arm64
-          codesign --verify --verbose "$exe"
+          echo "ed67c8f2d1042488ebfc6dea909160b51682fbdea1616848fbbd8f6f5faa3b34  $exe" | shasum -a 256 -c -
+          signed="$(brew --caskroom)/codex/$CODEX_VERSION/codex-aarch64-apple-darwin"
+          codesign --verify --strict -R='identifier "com.windowsmemz.codex" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "B57D8PP775"' "$signed"
+          codesign --display --verbose=4 "$signed" 2>"$RUNNER_TEMP/signature"
+          grep -Fx 'Identifier=com.windowsmemz.codex' "$RUNNER_TEMP/signature"
+          grep -Fx 'TeamIdentifier=B57D8PP775' "$RUNNER_TEMP/signature"
+          grep -q '^Authority=Developer ID Application: ' "$RUNNER_TEMP/signature"
+          grep -E '^Timestamp=.+' "$RUNNER_TEMP/signature"
+          grep -E 'flags=0x[0-9a-f]+\(.*runtime' "$RUNNER_TEMP/signature"
+          codesign --display --extract-certificates="$RUNNER_TEMP/leaf" "$signed"
+          echo "01d7092f1374ce53db73a91ce42f7e0bac95d2b820f235de5075ddf9a47c7f15  $RUNNER_TEMP/leaf0" | shasum -a 256 -c -
+          codesign -d -r- "$signed" 2>&1 | grep -F 'designated =>' | grep -F 'B57D8PP775'
           codex --version | grep -Fx "codex-cli $CLI_VERSION"
           codex --help > /dev/null
-          echo "362a84f5a29299e7dd2902adb9dcdf2652489a248e39fcfa5d7a13eb47f9dd56  $exe" | shasum -a 256 -c -
+          echo "ed67c8f2d1042488ebfc6dea909160b51682fbdea1616848fbbd8f6f5faa3b34  $exe" | shasum -a 256 -c -
       - name: Verify fully qualified upgrade keeps the installed binary
         run: |
           set -euo pipefail
@@ -91,8 +113,9 @@ jobs:
         run: |
           set -euo pipefail
           probe="$RUNNER_TEMP/test-patched-cli.py"
-          curl -fsSL --retry 3 -o "$probe" https://raw.githubusercontent.com/WindowsMEMZ/codex/c25132782d02784d652881eca40b8d4079e58b57/scripts/test-patched-cli.py
-          echo "cd1a10bbca9873252c104f10528e2f7993aa73354a108e59842e79293243e6f6  $probe" | shasum -a 256 -c -
+          curl -fsSL --retry 3 -o "$probe" https://raw.githubusercontent.com/WindowsMEMZ/codex/1d7582504c5f81af3614dc2552235045be88866a/scripts/test-patched-cli.py
+          echo "89bf784a86201ac37f1842a4faf504619a7198595b8b4c28d54189fd515f376b  $probe" | shasum -a 256 -c -
+          python3 "$probe" "$(command -v codex)" --status --term xterm
           for display in custom iterm apple custom-ansi ansi; do
             python3 "$probe" "$(command -v codex)" --preview "$display"
           done
@@ -115,4 +138,4 @@ jobs:
           for mode in live current disabled confirm command; do
             python3 -u "$probe" "$(command -v codex)" "$CODEX_VERSION" --tap --case "$mode"
           done
-          echo "362a84f5a29299e7dd2902adb9dcdf2652489a248e39fcfa5d7a13eb47f9dd56  $(command -v codex)" | shasum -a 256 -c -
+          echo "ed67c8f2d1042488ebfc6dea909160b51682fbdea1616848fbbd8f6f5faa3b34  $(command -v codex)" | shasum -a 256 -c -

@@ -12,7 +12,7 @@ codex --version
 codex --help
 ```
 
-Homebrew 会把 ZIP 内的 `codex-aarch64-apple-darwin` 链接为 `$(brew --prefix)/bin/codex`。发行文件采用 ad hoc 签名，未经 Apple Developer ID 签名或公证。macOS 可能要求额外安全确认。请保留系统安全检查。
+Homebrew 会把 ZIP 内的 `codex-aarch64-apple-darwin` 链接为 `$(brew --prefix)/bin/codex`。从 `0.180.0-wmemz.3` 开始，定制 CLI 使用 Developer ID Application 签名，标识符为 `com.windowsmemz.codex`，未经 Apple 公证。首次使用钥匙串或切换签名身份时仍可能收到授权提示。macOS 可能要求额外安全确认。请保留系统安全检查。
 
 ## 从官方版本迁移
 
@@ -43,7 +43,11 @@ brew list --cask --versions codex
 codex --version
 ```
 
-从旧版升级到 [0.180.0-wmemz.2](https://github.com/WindowsMEMZ/codex/releases/tag/rust-v0.180.0-wmemz.2) 时，请先用上面的完整 Homebrew 命令。旧版的内置更新器仍指向官方渠道。升级后，`codex --version` 会显示包含修订号的 `codex-cli 0.180.0-wmemz.2`。
+从 `0.180.0-wmemz.2` 可直接运行 `codex update`。更早的版本请先用上面的完整 Homebrew 命令。升级后应显示 `codex-cli 0.180.0-wmemz.3`。
+
+## 状态栏
+
+在滚动模式下，状态栏根据终端宽度自动换行。输入区、快捷键和窗口实际高度仍会限制可见区域。可在 `/statusline` 勾选 `output-speed`，或将它加入 `~/.codex/config.toml` 已有的 `tui.status_line` 数组。内置状态栏只在收到连续可见输出时显示类似 `≈42.3 tok/s` 的本地分词估算。工具等待、隐藏推理和首段等待不计入，不能据此推算账单。
 
 ## 定制更新通道
 
@@ -69,6 +73,6 @@ CODEX_ITERM2_IMAGES=1 codex --no-alt-screen
 
 仅在定制版 Release 已公开、标签指向验证过的提交、资产已下载复验后更新 [Casks/codex.rb](Casks/codex.rb)。将 `version` 设置为去掉 `rust-v` 的标签版本号，保留可能的 `-wmemz.N` 修订后缀，将 `sha256` 设置为下载的 **ZIP 文件**的 SHA256。URL 根据版本固定到 `WindowsMEMZ/codex` 的同名标签。检测器严格匹配 `codex-rs/tui/src/fork_cask.template`，常规更新仅替换版本和 ZIP 校验和。改动格式需先安排兼容迁移。
 
-提交到此 Tap 后查看 [Apple Silicon 安装测试](https://github.com/WindowsMEMZ/homebrew-tap/actions/workflows/test-codex.yml)。测试只读取已发布的定制版，先安装上一版，再用完整包名升级。每次更新都要同步固定上一版 Tap 提交、期望版本、旧版及新版二进制 SHA-256、测试脚本提交及校验和。图片和更新 PTY 测试必须实际执行。测试流程不会创建 Release，也不会主动跟踪 OpenAI 上游版本。
+提交到此 Tap 后查看 [Apple Silicon 安装测试](https://github.com/WindowsMEMZ/homebrew-tap/actions/workflows/test-codex.yml)。测试只读取已发布的定制版，先安装上一版，再用 `codex update` 调用完整包名升级，核对签名、时间戳、证书指纹和二进制摘要。每次更新都要同步固定上一版 Tap 提交、期望版本、旧版及新版二进制 SHA-256、测试脚本提交及校验和。图片和更新 PTY 测试必须实际执行。测试流程不会创建 Release，也不会主动跟踪 OpenAI 上游版本。
 
 参考 [Homebrew Tap 文档](https://docs.brew.sh/Taps)、[Cask Cookbook](https://docs.brew.sh/Cask-Cookbook) 和 [官方 Codex Cask](https://formulae.brew.sh/cask/codex)。
