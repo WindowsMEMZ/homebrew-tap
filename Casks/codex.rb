@@ -1,6 +1,6 @@
 cask "codex" do
-  version "0.180.0-wmemz.3"
-  sha256 "781f903819f271baffe45b2dabc05b3e4136fb503f3139ddafbcedbb8e41bfe9"
+  version "0.180.0-wmemz.4"
+  sha256 "b88062e58ab0a423c7260b7232d07732ed2d6527dfe95bf77c1e000627d15ab8"
 
   url "https://github.com/WindowsMEMZ/codex/releases/download/rust-v#{version}/codex-aarch64-apple-darwin.zip"
   name "Codex"

@@ -43,7 +43,11 @@ brew list --cask --versions codex
 codex --version
 ```
 
-从 `0.180.0-wmemz.2` 可直接运行 `codex update`。更早的版本请先用上面的完整 Homebrew 命令。升级后应显示 `codex-cli 0.180.0-wmemz.3`。
+从 `0.180.0-wmemz.2` 可直接运行 `codex update`。更早的版本请先用上面的完整 Homebrew 命令。请在升级后完全退出并重启 CLI。新进程应显示 `codex-cli 0.180.0-wmemz.4`。
+
+## Code Mode 与运行时
+
+从 `0.180.0-wmemz.4` 起，安装包包含同版本的 Code Mode 宿主、exec-server 和语音宿主，以及上游的 ripgrep、私有语音库和许可证。请保留整个安装目录。Homebrew 仍只链接 `codex` 命令，辅助程序按真实包路径查找。无需自行下载同名宿主或修改 PATH。此修复不改变 Computer Use 原生服务或访问权限。
 
 ## 状态栏
 
