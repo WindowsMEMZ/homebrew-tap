@@ -43,7 +43,11 @@ brew list --cask --versions codex
 codex --version
 ```
 
-从 `0.180.0-wmemz.2` 可直接运行 `codex update`。更早的版本请先用上面的完整 Homebrew 命令。请在升级后完全退出并重启 CLI。新进程应显示 `codex-cli 0.180.0-wmemz.4`。
+从 `0.180.0-wmemz.2` 可直接运行 `codex update`。更早的版本请先用上面的完整 Homebrew 命令。请在升级后完全退出并重启 CLI。新进程应显示 `codex-cli 0.180.0-wmemz.5`。
+
+## 输出速度
+
+在 `/statusline` 选择 `output-speed`。从 `0.180.0-wmemz.5` 起，工作中尚无可测样本时显示 `— tok/s`，可见文本或计划流式输出时显示估算值，例如 `≈42.3 tok/s`。等待期间保留 `last ≈42.3 tok/s`，审批和工具执行时间不参与测速。回合结束后隐藏。此数值不包含隐藏推理，也不代表计费量。
 
 ## Code Mode 与运行时
 
