@@ -101,8 +101,8 @@ jobs:
         run: |
           set -euo pipefail
           probe="$RUNNER_TEMP/test-fork-update.py"
-          curl -fsSL --retry 3 -o "$probe" https://raw.githubusercontent.com/WindowsMEMZ/codex/c25132782d02784d652881eca40b8d4079e58b57/scripts/test-fork-update.py
-          echo "fefb541dd5db96eb07b5eaceed8821e5d6d5eed2e13675f4d5e49bbea257b386  $probe" | shasum -a 256 -c -
+          curl -fsSL --retry 3 -o "$probe" https://raw.githubusercontent.com/WindowsMEMZ/homebrew-tap/$GITHUB_SHA/Tests/test-fork-update.py
+          echo "3792676c315a34f88300a415a6025a49db25be52ad18ac085f85d84e128b62bb  $probe" | shasum -a 256 -c -
           # Wait for the public raw endpoint to reflect this push.
           for attempt in {1..30}; do
             if curl -fsSL -o "$RUNNER_TEMP/remote.rb" https://raw.githubusercontent.com/WindowsMEMZ/homebrew-tap/main/Casks/codex.rb &&
@@ -112,5 +112,7 @@ jobs:
             sleep 10
           done
           cmp "$RUNNER_TEMP/remote.rb" "$(brew --repo WindowsMEMZ/tap)/Casks/codex.rb"
-          python3 "$probe" "$(command -v codex)" "$CODEX_VERSION" --tap
+          for mode in live current disabled confirm command; do
+            python3 -u "$probe" "$(command -v codex)" "$CODEX_VERSION" --tap --case "$mode"
+          done
           echo "362a84f5a29299e7dd2902adb9dcdf2652489a248e39fcfa5d7a13eb47f9dd56  $(command -v codex)" | shasum -a 256 -c -
